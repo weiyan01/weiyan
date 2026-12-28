@@ -1,0 +1,40 @@
+# 合规告警写入共享 Elasticsearch 索引；不合规明细持久化到 PostgreSQL。
+server:
+  port: ${COMPLIANCE_SERVICE_PORT:8084}
+
+spring:
+  application:
+    name: agent-study-compliance-management-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/agent-study}
+    username: ${DB_USERNAME:agent_study}
+    password: ${DB_PASSWORD:agent_study_dev}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 启动时由 Hibernate 依据实体创建缺失的表，并为已有表补充新增字段。
+      ddl-auto: update
+  elasticsearch:
+    uris: ${ES_URIS:http://localhost:9200}
+    connection-timeout: 3s
+    socket-timeout: 10s
+
+alerts:
+  index: ${ALERTS_INDEX:alerts}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,elasticsearch

@@ -1,0 +1,92 @@
+ # 静态服务路由；具体 API 路由需位于最后的通用 /api/** 路由之前。
+server:
+  port: ${GATEWAY_PORT:8080}
+
+spring:
+  application:
+    name: agent-study-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 10s
+          routes:
+            # 统一接收入口仅转发，不自行写 ES；沿用目标服务的请求校验。
+            - id: ingest-compliance
+              uri: ${COMPLIANCE_SERVICE_URI:http://localhost:8084}
+              predicates:
+                - Path=/api/ingest/compliance
+                - Method=POST
+              filters:
+                - SetPath=/intrusion-alerts
+            - id: ingest-host-defense
+              uri: ${HOST_DEFENSE_SERVICE_URI:http://localhost:8085}
+              predicates:
+                - Path=/api/ingest/host-defense
+                - Method=POST
+              filters:
+                - SetPath=/vulnerability-alerts
+            - id: ingest-microsegmentation
+              uri: ${MICROSEGMENTATION_SERVICE_URI:http://localhost:8086}
+              predicates:
+                - Path=/api/ingest/microsegmentation
+                - Method=POST
+              filters:
+                - SetPath=/microsegmentation-alerts
+            # 不允许无效分类或方法落入业务服务的通用路由。
+            - id: ingest-invalid
+              uri: no://op
+              predicates:
+                - Path=/api/ingest,/api/ingest/**
+              filters:
+                - SetStatus=400
+            # 各服务路由移除 /api 前缀后转发到对应上游。
+            - id: resource-service-hosts
+              uri: ${RESOURCE_SERVICE_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/hosts,/api/hosts/**
+              filters:
+                - StripPrefix=1
+            - id: compliance-management-service
+              uri: ${COMPLIANCE_SERVICE_URI:http://localhost:8084}
+              predicates:
+                - Path=/api/intrusion-alerts,/api/intrusion-alerts/**
+              filters:
+                - StripPrefix=1
+            - id: host-defense-service
+              uri: ${HOST_DEFENSE_SERVICE_URI:http://localhost:8085}
+              predicates:
+                - Path=/api/vulnerability-alerts,/api/vulnerability-alerts/**
+              filters:
+                - StripPrefix=1
+            - id: microsegmentation-service
+              uri: ${MICROSEGMENTATION_SERVICE_URI:http://localhost:8086}
+              predicates:
+                - Path=/api/microsegmentation-alerts,/api/microsegmentation-alerts/**
+              filters:
+                - StripPrefix=1
+            - id: alert-service
+              uri: ${ALERT_SERVICE_URI:http://localhost:8083}
+              predicates:
+                - Path=/api/alerts,/api/alerts/**
+              filters:
+                - StripPrefix=1
+            - id: business-service
+              uri: ${SERVICE_URI:http://localhost:8081}
+              predicates:
+                - Path=/api/**
+              filters:
+                - StripPrefix=1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true

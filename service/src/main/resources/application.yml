@@ -1,0 +1,46 @@
+# 业务服务基础设施连接；readiness 会同时检查数据库、ES 和 Redis。
+server:
+  port: ${SERVICE_PORT:8081}
+
+spring:
+  application:
+    name: agent-study-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/agent-study}
+    username: ${DB_USERNAME:agent_study}
+    password: ${DB_PASSWORD:agent_study_dev}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 启动时由 Hibernate 依据实体创建缺失的表，并为已有表补充新增字段。
+      ddl-auto: update
+  elasticsearch:
+    uris: ${ES_URIS:http://localhost:9200}
+    connection-timeout: 3s
+    socket-timeout: 10s
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      connect-timeout: 3s
+      timeout: 3s
+      repositories:
+        enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,elasticsearch,redis

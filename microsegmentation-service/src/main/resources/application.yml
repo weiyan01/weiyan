@@ -1,0 +1,28 @@
+# 本服务仅保存调用方提交的微隔离告警，不执行检测或网络处置。
+server:
+  port: ${MICROSEGMENTATION_SERVICE_PORT:8086}
+
+spring:
+  application:
+    name: agent-study-microsegmentation-service
+  elasticsearch:
+    uris: ${ES_URIS:http://localhost:9200}
+    connection-timeout: 3s
+    socket-timeout: 10s
+
+alerts:
+  index: ${ALERTS_INDEX:alerts}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,elasticsearch
