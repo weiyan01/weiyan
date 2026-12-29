@@ -1,6 +1,7 @@
 package com.agentstudy.resource.host;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /** 对外返回主机信息及其由服务端维护的标识和时间戳。 */
@@ -10,6 +11,8 @@ public record HostResponse(
         String ipAddress,
         String operatingSystem,
         String status,
+        String hostGroup,
+        List<String> tags,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -21,6 +24,8 @@ public record HostResponse(
                 host.getIpAddress(),
                 host.getOperatingSystem(),
                 host.getStatus(),
+                host.getHostGroup(),
+                host.getTags(),
                 host.getCreatedAt(),
                 host.getUpdatedAt());
     }

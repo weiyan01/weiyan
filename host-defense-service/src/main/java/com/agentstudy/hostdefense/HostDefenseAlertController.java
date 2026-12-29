@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 接收外部提交的主机防御/漏洞告警并委托服务层写入索引。 */
+/** 校验外部防御告警和分类明细，委托服务层双写 PG 与 ES。 */
 @RestController
 @RequestMapping("/vulnerability-alerts")
 public class HostDefenseAlertController {

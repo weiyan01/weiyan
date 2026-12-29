@@ -1,15 +1,18 @@
 package com.agentstudy.compliance;
 
 import java.net.URI;
+import java.util.UUID;
 
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 接收外部提交的合规/入侵告警，并委托服务层写入共享告警索引。 */
+/** 校验外部合规告警和分类明细，委托服务层双写 PG 与 ES。 */
 @RestController
 @RequestMapping("/intrusion-alerts")
 public class ComplianceAlertController {
@@ -25,5 +28,11 @@ public class ComplianceAlertController {
     public ResponseEntity<ComplianceAlertResponse> create(@Valid @RequestBody ComplianceAlertRequest request) {
         ComplianceAlertResponse response = alertService.create(request);
         return ResponseEntity.created(URI.create("/alerts/" + response.id())).body(response);
+    }
+
+    @PutMapping("/observations/{key}")
+    public ComplianceAlertResponse observe(
+            @PathVariable UUID key, @Valid @RequestBody ComplianceObservationRequest request) {
+        return alertService.observe(key, request);
     }
 }

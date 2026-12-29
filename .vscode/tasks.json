@@ -1,0 +1,42 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "启动 Vue 3 前端",
+			"type": "shell",
+			"command": "cd frontend && npm exec --yes --package=node@22 --package=npm@10 -- npm run dev",
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "启动后端服务（读取 .env）",
+			"type": "shell",
+			"command": "bash scripts/run-service.sh ${input:backendService}",
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "启动本地 Elasticsearch",
+			"type": "shell",
+			"command": "bash scripts/run-elasticsearch.sh",
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	],
+	"inputs": [
+		{
+			"id": "backendService",
+			"type": "pickString",
+			"description": "选择要启动的后端服务",
+			"options": [
+				"gateway",
+				"resource-service",
+				"alert-service",
+				"compliance-management-service",
+				"host-defense-service",
+				"microsegmentation-service"
+			],
+			"default": "gateway"
+		}
+	]
+}

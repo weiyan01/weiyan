@@ -66,6 +66,19 @@ class GatewayApplicationTests {
                 .expectBody(String.class).isEqualTo("/example?limit=2");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "/api/compliance/hosts, /compliance/hosts",
+            "/api/compliance/hosts?item=WEAK_PASSWORD, /compliance/hosts?item=WEAK_PASSWORD",
+            "/api/host-defense/hosts, /host-defense/hosts",
+            "/api/host-defense/hosts?item=DDOS, /host-defense/hosts?item=DDOS",
+            "/api/microsegmentation/flows, /microsegmentation/flows"
+    })
+    void routesHostFindingQueries(String path, String destination) {
+        client().get().uri(path).exchange().expectStatus().isOk()
+                .expectBody(String.class).isEqualTo(destination);
+    }
+
     /** 确认非 API 请求不会落入业务路由。 */
     @Test
     void doesNotRoutePathsOutsideApi() {
@@ -103,6 +116,17 @@ class GatewayApplicationTests {
     void rejectsInvalidIngestRequests() {
         client().post().uri("/api/ingest/unknown").exchange().expectStatus().isBadRequest();
         client().get().uri("/api/ingest/compliance").exchange().expectStatus().isBadRequest();
+        client().post().uri("/api/ingest/compliance/observations/key")
+                .exchange().expectStatus().isBadRequest();
+    }
+
+    @Test
+    void routesComplianceObservationsWithoutChangingKeyOrBody() {
+        client().put().uri("/api/ingest/compliance/observations/57cba68c-61fb-4e77-a154-13d3587fb31f")
+                .header("Content-Type", "application/json").bodyValue("{\"status\":\"RESOLVED\"}")
+                .exchange().expectStatus().isOk().expectBody(String.class)
+                .isEqualTo("/intrusion-alerts/observations/57cba68c-61fb-4e77-a154-13d3587fb31f"
+                        + "{\"status\":\"RESOLVED\"}");
     }
 
     /** 通过真实网关和临时上游运行模拟器，验证三类告警及成功统计。 */

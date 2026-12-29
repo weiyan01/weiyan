@@ -6,4 +6,8 @@
 .settings/
 .DS_Store
 .env
+.runtime/
 *.log
+**/node_modules/
+frontend/dist/
+frontend/coverage/

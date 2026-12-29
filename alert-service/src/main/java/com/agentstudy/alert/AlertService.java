@@ -31,6 +31,14 @@ public class AlertService {
 
     /** 校验分页参数后搜索索引；查询故障映射为 HTTP 503。 */
     public AlertSearchResponse search(String queryText, int page, int size) {
+        return search(queryText, null, page, size);
+    }
+
+    /** 分类筛选在 ES 分页前执行，保证各页面的总数及分页准确。 */
+    public AlertSearchResponse search(String queryText, String category, int page, int size) {
+        if (category != null && !List.of("INTRUSION", "VULNERABILITY", "MICROSEGMENTATION").contains(category)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported alert category");
+        }
         if (page < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must not be negative");
         }
@@ -48,6 +56,12 @@ public class AlertService {
 
         // Elasticsearch 的 from + size 受默认 10,000 条结果窗口约束。
         Query query = buildQuery(queryText);
+        if (category != null) {
+            Query textQuery = query;
+            query = Query.of(builder -> builder.bool(bool -> bool
+                    .must(textQuery)
+                    .filter(filter -> filter.match(match -> match.field("category").query(category)))));
+        }
         try {
             ElasticsearchSearchResult<Object> result =
                     documentStore.search(index, query, Object.class, (int) offset, size);

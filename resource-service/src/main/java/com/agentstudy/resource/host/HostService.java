@@ -37,7 +37,12 @@ public class HostService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A host with this hostname already exists");
         }
         Host host = new Host(
-                request.hostname(), request.ipAddress(), request.operatingSystem(), request.status());
+                request.hostname(),
+                request.ipAddress(),
+                request.operatingSystem(),
+                request.status(),
+                request.hostGroup(),
+                request.tags());
         return HostResponse.from(hostRepository.save(host));
     }
 
@@ -47,7 +52,13 @@ public class HostService {
         if (hostRepository.existsByHostnameAndIdNot(request.hostname(), id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A host with this hostname already exists");
         }
-        host.update(request.hostname(), request.ipAddress(), request.operatingSystem(), request.status());
+        host.update(
+                request.hostname(),
+                request.ipAddress(),
+                request.operatingSystem(),
+                request.status(),
+                request.hostGroup(),
+                request.tags());
         return HostResponse.from(hostRepository.save(host));
     }
 

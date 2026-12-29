@@ -23,6 +23,9 @@ public abstract class HostFinding {
     @UuidGenerator
     private UUID id;
 
+    @Column(name = "observation_key", unique = true)
+    private UUID observationKey;
+
     @Column(name = "host_ip", nullable = false, length = 45)
     private String hostIp;
 
@@ -95,5 +98,12 @@ public abstract class HostFinding {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public void observe(UUID key, FindingStatus status, ComplianceAlertSeverity severity, Instant now) {
+        this.observationKey = key;
+        this.status = status;
+        this.severity = severity;
+        this.updatedAt = now;
     }
 }

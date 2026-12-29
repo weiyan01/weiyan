@@ -13,6 +13,13 @@ spring:
             connect-timeout: 3000
             response-timeout: 10s
           routes:
+            - id: ingest-compliance-observation
+              uri: ${COMPLIANCE_SERVICE_URI:http://localhost:8084}
+              predicates:
+                - Path=/api/ingest/compliance/observations/{key}
+                - Method=PUT
+              filters:
+                - SetPath=/intrusion-alerts/observations/{key}
             # 统一接收入口仅转发，不自行写 ES；沿用目标服务的请求校验。
             - id: ingest-compliance
               uri: ${COMPLIANCE_SERVICE_URI:http://localhost:8084}
@@ -49,16 +56,34 @@ spring:
                 - Path=/api/hosts,/api/hosts/**
               filters:
                 - StripPrefix=1
+            - id: compliance-management-query
+              uri: ${COMPLIANCE_SERVICE_URI:http://localhost:8084}
+              predicates:
+                - Path=/api/compliance,/api/compliance/**
+              filters:
+                - StripPrefix=1
             - id: compliance-management-service
               uri: ${COMPLIANCE_SERVICE_URI:http://localhost:8084}
               predicates:
                 - Path=/api/intrusion-alerts,/api/intrusion-alerts/**
               filters:
                 - StripPrefix=1
+            - id: host-defense-query
+              uri: ${HOST_DEFENSE_SERVICE_URI:http://localhost:8085}
+              predicates:
+                - Path=/api/host-defense,/api/host-defense/**
+              filters:
+                - StripPrefix=1
             - id: host-defense-service
               uri: ${HOST_DEFENSE_SERVICE_URI:http://localhost:8085}
               predicates:
                 - Path=/api/vulnerability-alerts,/api/vulnerability-alerts/**
+              filters:
+                - StripPrefix=1
+            - id: microsegmentation-flow-query
+              uri: ${MICROSEGMENTATION_SERVICE_URI:http://localhost:8086}
+              predicates:
+                - Path=/api/microsegmentation,/api/microsegmentation/**
               filters:
                 - StripPrefix=1
             - id: microsegmentation-service

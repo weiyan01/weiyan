@@ -1,6 +1,8 @@
 package com.agentstudy.resource.host;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -16,6 +18,9 @@ import org.hibernate.annotations.UuidGenerator;
 @Entity
 @Table(name = "hosts")
 public class Host {
+
+    /** 标签在数据库中的分隔符，一个主机可包含多个标签。 */
+    public static final String TAG_SEPARATOR = ";";
 
     @Id
     @GeneratedValue
@@ -34,6 +39,14 @@ public class Host {
     @Column(name = "status", nullable = false, length = 32)
     private String status;
 
+    /** 主机所属分组；group 是 SQL 保留字，列名使用 host_group。 */
+    @Column(name = "host_group", length = 100)
+    private String hostGroup;
+
+    /** 多个标签以分号拼接存储，读写时由 getTags/serializeTags 与列表互转。 */
+    @Column(name = "tags", length = 2000)
+    private String tags;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -43,11 +56,19 @@ public class Host {
     protected Host() {
     }
 
-    public Host(String hostname, String ipAddress, String operatingSystem, String status) {
+    public Host(
+            String hostname,
+            String ipAddress,
+            String operatingSystem,
+            String status,
+            String hostGroup,
+            List<String> tags) {
         this.hostname = hostname;
         this.ipAddress = ipAddress;
         this.operatingSystem = operatingSystem;
         this.status = status;
+        this.hostGroup = hostGroup;
+        this.tags = serializeTags(tags);
     }
 
     /** 首次保存时统一初始化创建时间和更新时间。 */
@@ -84,6 +105,21 @@ public class Host {
         return status;
     }
 
+    public String getHostGroup() {
+        return hostGroup;
+    }
+
+    /** 把分号拼接的列值还原为标签列表，空值返回空列表。 */
+    public List<String> getTags() {
+        if (tags == null || tags.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(tags.split(TAG_SEPARATOR))
+                .map(String::trim)
+                .filter(tag -> !tag.isEmpty())
+                .toList();
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -93,10 +129,33 @@ public class Host {
     }
 
     /** 用请求中的主机信息替换当前可变字段，时间戳由 JPA 生命周期回调维护。 */
-    public void update(String hostname, String ipAddress, String operatingSystem, String status) {
+    public void update(
+            String hostname,
+            String ipAddress,
+            String operatingSystem,
+            String status,
+            String hostGroup,
+            List<String> tags) {
         this.hostname = hostname;
         this.ipAddress = ipAddress;
         this.operatingSystem = operatingSystem;
         this.status = status;
+        this.hostGroup = hostGroup;
+        this.tags = serializeTags(tags);
+    }
+
+    /** 去空白、去重后按分号拼接；同时接受分号或逗号分隔的单个字符串。 */
+    static String serializeTags(List<String> tags) {
+        if (tags == null) {
+            return null;
+        }
+        return tags.stream()
+                .filter(tag -> tag != null)
+                .flatMap(tag -> Arrays.stream(tag.split(TAG_SEPARATOR + "|,")))
+                .map(String::trim)
+                .filter(tag -> !tag.isEmpty())
+                .distinct()
+                .reduce((left, right) -> left + TAG_SEPARATOR + right)
+                .orElse(null);
     }
 }

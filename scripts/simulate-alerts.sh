@@ -63,10 +63,60 @@ trap 'rm -f "$response_file"' EXIT
 batch_id="sim-$(date -u +%Y%m%dT%H%M%SZ)-$$-$RANDOM"
 categories=(compliance host-defense microsegmentation)
 severities=(LOW MEDIUM HIGH CRITICAL)
-compliance_types=(BRUTE_FORCE PORT_SCAN MALWARE PRIVILEGE_ESCALATION WEB_ATTACK ABNORMAL_LOGIN DATA_EXFILTRATION OTHER)
-host_types=(OS SOFTWARE WEB_APP CONFIGURATION WEAK_PASSWORD OTHER)
-micro_types=(POLICY_VIOLATION UNAUTHORIZED_CONNECTION LATERAL_MOVEMENT TRAFFIC_BLOCKED POLICY_MISMATCH OTHER)
+# hostname|host IP|finding type|scenario|category-specific finding JSON
+compliance_scenarios=(
+    'lms-web01|10.20.10.11|VULNERABILITY|Teaching platform component vulnerability|{"cveId":"CVE-2024-6387","cvssScore":8.1,"affectedComponent":"openssh"}'
+    'jwgl-db01|10.20.11.12|WEAK_PASSWORD|Academic database SSH weak credential|{"serviceName":"SSH","port":22,"accountName":"svc-jwgl"}'
+    'tsg-db01|10.20.14.12|HIGH_RISK_PORT|Library database exposed Telnet port|{"port":23,"protocol":"TCP","serviceName":"telnet"}'
+    'vod-nginx01|10.20.10.13|MALWARE|Teaching video suspicious file|{"malwareName":"web-update-loader","malwareType":"SUSPICIOUS_SCRIPT","filePath":"/var/tmp/web-update.sh"}'
+    'net-dns01|10.20.18.11|FILE_INTEGRITY|Campus DNS configuration changed|{"filePath":"/etc/ssh/sshd_config","changeType":"MODIFIED"}'
+    'sso-cas01|10.20.19.11|BASELINE|SSO server SSH baseline mismatch|{"baselineName":"Campus server baseline","checkItem":"SSH PermitRootLogin","expectedValue":"no","actualValue":"yes"}'
+)
+defense_scenarios=(
+    'hpc-login01|10.20.12.11|BRUTE_FORCE|Research SSH repeated login attempts|{"sourceIp":"198.51.100.23","serviceName":"SSH","servicePort":22,"accountName":"svc-hpc","attemptCount":30}'
+    'jwgl-web01|10.20.11.11|ILLEGAL_IP_LOGIN|Academic service unapproved login source|{"sourceIp":"198.51.100.24","accountName":"svc-jwgl","authType":"PASSWORD","ipLocation":"Outside campus network"}'
+    'net-jump01|10.20.18.15|ILLEGAL_ACCOUNT_LOGIN|Bastion disabled account login|{"accountName":"temporary-operator","sourceIp":"198.51.100.25","authType":"PASSWORD","accountReason":"DISABLED"}'
+    'lms-web01|10.20.10.11|REVERSE_SHELL|Teaching server suspicious outbound process|{"processName":"bash","processId":1201,"parentProcess":"java","remoteIp":"203.0.113.80","remotePort":4444}'
+    'data-db01|10.20.19.12|ROOTKIT|Data platform suspicious kernel module|{"rootkitName":"suspicious-driver","rootkitType":"KERNEL_MODULE","kernelModule":"unknown_netfilter"}'
+    'portal-web01|10.20.19.15|DDOS|Campus portal abnormal request rate|{"sourceIp":"198.51.100.26","attackType":"SYN_FLOOD","protocol":"TCP","targetPort":443,"packetsPerSecond":12000,"bandwidthMbps":10.5}'
+    'tsg-eres01|10.20.14.13|APPLICATION_WHITELIST|Library proxy non-whitelisted application|{"processName":"asset-monitor","filePath":"/usr/local/bin/asset-monitor.sh","publisher":"Unknown","action":"BLOCKED"}'
+    'lab-instrument01|10.20.12.15|EXTERNAL_DEVICE|Laboratory unapproved USB device|{"deviceType":"USB_STORAGE","deviceName":"USB Mass Storage","deviceId":"usb-001","mountPoint":"/media/usb","accountName":"operator","action":"BLOCKED"}'
+    'net-dns01|10.20.18.11|PING_ATTACK|Campus DNS abnormal ICMP rate|{"sourceIp":"198.51.100.27","icmpType":"ECHO_REQUEST","packetSize":64,"packetCount":1000,"thresholdPerSecond":100,"action":"RATE_LIMITED"}'
+    'vod-nginx01|10.20.10.13|BUFFER_OVERFLOW|Teaching streaming process anomaly|{"processName":"nginx","processId":1202,"targetModule":"stream-module","overflowTechnique":"STACK_OVERFLOW"}'
+    'ykt-db01|10.20.13.11|DISK_FORMAT|Campus card disk operation blocked|{"devicePath":"/dev/sdb","processName":"disk-manager","accountName":"operator"}'
+    'sso-cas01|10.20.19.11|PROCESS_PROTECTION|SSO protected process termination attempt|{"protectedProcess":"sshd","protectedProcessId":1203,"operation":"TERMINATE_ATTEMPT","processName":"maintenance-agent","processId":1204}'
+)
+# hostname|host IP|source IP|destination IP|protocol|destination port|type|severity|scenario|policy
+micro_scenarios=(
+    'portal-web01|10.20.19.15|198.51.100.23|10.20.19.15|TCP|443|UNAUTHORIZED_CONNECTION|HIGH|Campus portal inbound HTTPS|portal-ingress-https'
+    'jy-web01|10.20.15.13|203.0.113.24|10.20.15.13|TCP|80|OTHER|LOW|Career portal inbound HTTP|career-ingress-http'
+    'sso-cas01|10.20.19.11|198.51.100.25|10.20.19.11|TCP|443|OTHER|LOW|Campus SSO inbound authentication|sso-ingress-https'
+    'tsg-eres01|10.20.14.13|203.0.113.26|10.20.14.13|TCP|8443|OTHER|MEDIUM|Library remote resource access|library-ingress-proxy'
+    'lms-web01|10.20.10.11|198.51.100.27|10.20.10.11|TCP|8080|POLICY_VIOLATION|HIGH|Learning platform external application access|teaching-ingress-app'
+    'net-jump01|10.20.18.15|203.0.113.28|10.20.18.15|TCP|22|UNAUTHORIZED_CONNECTION|HIGH|Bastion external SSH connection|administration-ingress-ssh'
+    'rsc-zp01|10.20.17.14|198.51.100.29|10.20.17.14|TCP|443|OTHER|LOW|Recruitment portal external application|recruitment-ingress-https'
+    'smartclass-ctrl01|10.20.10.15|203.0.113.30|10.20.10.15|TCP|3389|TRAFFIC_BLOCKED|CRITICAL|Classroom external remote desktop blocked|classroom-ingress-deny'
+    'vod-nginx01|10.20.10.13|10.20.10.13|203.0.113.80|TCP|443|OTHER|LOW|Teaching video CDN access|teaching-cdn-egress'
+    'tsg-eres01|10.20.14.13|10.20.14.13|198.51.100.60|TCP|80|POLICY_VIOLATION|MEDIUM|Library external journal access|library-resource-egress'
+    'hpc-login01|10.20.12.11|10.20.12.11|203.0.113.90|TCP|9418|TRAFFIC_BLOCKED|HIGH|Research external repository blocked|research-egress-deny'
+    'net-dns01|10.20.18.11|10.20.18.11|203.0.113.53|UDP|53|OTHER|LOW|Campus DNS forwarding|dns-forwarding'
+    'net-syslog01|10.20.18.14|10.20.18.14|198.51.100.123|UDP|123|OTHER|LOW|Security log server time synchronization|time-synchronization-egress'
+    'portal-web01|10.20.19.15|10.20.19.15|203.0.113.25|TCP|587|OTHER|LOW|Campus portal outbound mail submission|mail-submission-egress'
+    'xg-web01|10.20.15.11|10.20.15.11|198.51.100.143|TCP|993|OTHER|LOW|Student services notification mailbox access|notification-mail-egress'
+    'energy-col01|10.20.13.15|10.20.13.15|203.0.113.188|TCP|8883|POLICY_MISMATCH|MEDIUM|Energy telemetry cloud connection|telemetry-egress-mqtt'
+    'lms-web01|10.20.10.11|10.20.10.11|10.20.10.12|TCP|5432|OTHER|LOW|Teaching web to PostgreSQL|teaching-database-access'
+    'jwgl-web01|10.20.11.11|10.20.11.11|10.20.11.12|TCP|5236|OTHER|LOW|Academic affairs web to Dameng|academic-database-access'
+    'kyxm-web01|10.20.12.13|10.20.12.13|10.20.12.14|TCP|54321|OTHER|LOW|Research project service to Kingbase|research-database-access'
+    'xk-web01|10.20.11.13|10.20.11.13|10.20.19.12|TCP|6379|POLICY_MISMATCH|MEDIUM|Course selection service shared cache access|course-selection-cache'
+    'net-nms01|10.20.18.13|10.20.18.13|10.20.18.11|UDP|161|OTHER|LOW|Campus monitoring SNMP collection|network-monitoring-snmp'
+    'mq-rocketmq01|10.20.19.13|10.20.19.13|10.20.18.14|TCP|6514|OTHER|LOW|Message broker secure audit log forwarding|audit-log-forwarding'
+    'apigw-node02|10.20.19.14|10.20.19.14|10.20.19.13|TCP|10911|UNAUTHORIZED_CONNECTION|HIGH|API gateway message broker connection|gateway-message-broker'
+    'rsc-web01|10.20.17.11|10.20.17.11|10.20.17.15|TCP|445|LATERAL_MOVEMENT|HIGH|Personnel service archive share access|personnel-archive-access'
+)
 sent=0
+compliance_sequence=0
+defense_sequence=0
+micro_sequence=0
 success=0
 failed=0
 previewed=0
@@ -83,18 +133,42 @@ for ((i=0; i<count; i++)); do
     if [[ "$category" == all ]]; then selected=${categories[i % 3]}; fi
     severity=${severities[RANDOM % 4]}
     now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    common=$(printf '"severity":"%s","title":"Synthetic alert %d","hostname":"test-host-%d","details":{"testData":true,"testBatchId":"%s","sequence":%d}' \
-        "$severity" "$((i+1))" "$((RANDOM % 10 + 1))" "$batch_id" "$((i+1))")
     case "$selected" in
         compliance)
-            type=${compliance_types[RANDOM % ${#compliance_types[@]}]}
-            payload=$(printf '{"type":"%s",%s,"detectedAt":"%s","sourceIp":"192.0.2.10","destinationIp":"198.51.100.20"}' "$type" "$common" "$now") ;;
+            IFS='|' read -r hostname host_ip finding_type scenario finding_json \
+                <<< "${compliance_scenarios[compliance_sequence % ${#compliance_scenarios[@]}]}"
+            compliance_sequence=$((compliance_sequence+1))
+            common=$(printf '"severity":"%s","title":"Compliance: %s","hostname":"%s","details":{"testData":true,"testBatchId":"%s","sequence":%d}' \
+                "$severity" "$scenario" "$hostname" "$batch_id" "$((i+1))")
+            payload=$(printf '{"type":"OTHER",%s,"description":"%s","detectedAt":"%s","sourceIp":"198.51.100.23","destinationIp":"%s","hostIp":"%s","findingType":"%s","finding":%s}' \
+                "$common" "$scenario" "$now" "$host_ip" "$host_ip" "$finding_type" "$finding_json") ;;
         host-defense)
-            type=${host_types[RANDOM % ${#host_types[@]}]}
-            payload=$(printf '{"type":"%s",%s,"discoveredAt":"%s","affectedComponent":"synthetic-component","fixSuggestion":"Test data only","cvssScore":%d}' "$type" "$common" "$now" "$((RANDOM % 11))") ;;
+            IFS='|' read -r hostname host_ip finding_type scenario finding_json \
+                <<< "${defense_scenarios[defense_sequence % ${#defense_scenarios[@]}]}"
+            defense_sequence=$((defense_sequence+1))
+            common=$(printf '"severity":"%s","title":"Host defense: %s","hostname":"%s","details":{"testData":true,"testBatchId":"%s","sequence":%d}' \
+                "$severity" "$scenario" "$hostname" "$batch_id" "$((i+1))")
+            payload=$(printf '{"type":"OTHER",%s,"description":"%s","discoveredAt":"%s","hostIp":"%s","findingType":"%s","finding":%s,"fixSuggestion":"Review the host security policy and event context"}' \
+                "$common" "$scenario" "$now" "$host_ip" "$finding_type" "$finding_json") ;;
         microsegmentation)
-            type=${micro_types[RANDOM % ${#micro_types[@]}]}
-            payload=$(printf '{"type":"%s",%s,"detectedAt":"%s","sourceIp":"192.0.2.10","destinationIp":"198.51.100.20","protocol":"TCP","destinationPort":5432,"policyName":"synthetic-policy"}' "$type" "$common" "$now") ;;
+            # Interleave the three eight-record groups, including in short mixed batches.
+            scenario_index=$(( (micro_sequence % 3) * 8 + (micro_sequence / 3) % 8 ))
+            IFS='|' read -r hostname host_ip source_ip destination_ip protocol destination_port type severity scenario policy_name \
+                <<< "${micro_scenarios[scenario_index]}"
+            micro_sequence=$((micro_sequence+1))
+            if [[ "$source_ip" == 10.20.* && "$destination_ip" == 10.20.* ]]; then
+                traffic_direction=EAST_WEST
+            elif [[ "$source_ip" == 10.20.* ]]; then
+                traffic_direction=OUTBOUND
+            else
+                traffic_direction=INBOUND
+            fi
+            source_port=$((32768 + RANDOM % 28232))
+            common=$(printf '"severity":"%s","title":"%s","hostname":"%s","details":{"testData":true,"testBatchId":"%s","sequence":%d,"trafficDirection":"%s"}' \
+                "$severity" "$scenario" "$hostname" "$batch_id" "$((i+1))" "$traffic_direction")
+            payload=$(printf '{"type":"%s",%s,"description":"%s: %s:%d -> %s:%d (%s)","detectedAt":"%s","hostIp":"%s","sourceIp":"%s","destinationIp":"%s","sourcePort":%d,"protocol":"%s","destinationPort":%d,"policyName":"%s"}' \
+                "$type" "$common" "$scenario" "$source_ip" "$source_port" "$destination_ip" "$destination_port" \
+                "$protocol" "$now" "$host_ip" "$source_ip" "$destination_ip" "$source_port" "$protocol" "$destination_port" "$policy_name") ;;
     esac
     url="${base_url%/}/api/ingest/$selected"
     if "$dry_run"; then

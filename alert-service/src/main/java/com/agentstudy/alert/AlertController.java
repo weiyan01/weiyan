@@ -21,9 +21,10 @@ public class AlertController {
     @GetMapping
     public AlertSearchResponse search(
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return alertService.search(q, page, size);
+        return alertService.search(q, category, page, size);
     }
 
     /** 按 ES 文档 ID 查询单条告警。 */

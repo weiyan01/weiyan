@@ -23,5 +23,6 @@ public record MicrosegmentationAlertRequest(
         @Min(1) @Max(65535) Integer destinationPort,
         @Size(max = 255) String policyName,
         Instant detectedAt,
-        @Size(max = 50) Map<@NotBlank @Size(max = 100) String, Object> details) {
+        @Size(max = 50) Map<@NotBlank @Size(max = 100) String, Object> details,
+        @Size(max = 45) String hostIp) {
 }
